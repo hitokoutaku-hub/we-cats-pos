@@ -740,8 +740,8 @@ function loadOwner(pw){
     cardOnce = r.card_once !== false;
     $('o-cards-n').textContent = cardOnce ? '未使用のカード：' + r.cards_unused + '枚（使用済みを含めて ' + r.cards + '枚）' : '今あるカード：' + r.cards + '枚';
     $('o-cards-desc').textContent = cardOnce
-      ? '使い捨て（1枚1回）の設定です。名刺サイズのカードをA4に10枚ずつ印刷して、ガチャのカプセルに入れてください。使ったカードはお客さんが持ち帰ってOKです。少なくなったら「＋ カードを足す」で追加して、新しい分だけ印刷します。'
-      : '使い回し（1枚1日1回）の設定です。名刺サイズのカードをA4に10枚ずつ印刷してラミネートし、ガチャのカプセルに入れます。読み取ったら返してもらって、また使います。';
+      ? '使い捨て（1枚1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷して、ガチャのカプセルに入れてください。使ったカードはお客さんが持ち帰ってOKです。少なくなったら「＋ カードを足す」で追加します。印刷の時に番号の範囲（例：81-100）を指定すると、その分だけ印刷できます。'
+      : '使い回し（1枚1日1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷してラミネートし、ガチャのカプセルに入れます。読み取ったら返してもらって、また使います。印刷の時に番号の範囲（例：81-100）も指定できます。';
     $('o-cards-note').textContent = cardOnce
       ? '「カードを印刷する」では、まだ使われていないカードだけを印刷します。使い方（使い捨て／使い回し）は、POSの ⚙️ →「ボーナスカード・入口QRの設定」で変えられます。'
       : 'カードの写真を撮って何度も使われている様子があれば（「要確認」タブに出ます）、「全部作り直す」で新しいカードに入れ替えてください。';
@@ -861,6 +861,16 @@ $('o-cards-print').onclick = function(){
     if(!r.ok){ $('o-cards-err').textContent = errText(r); return; }
     var list = cardOnce ? r.cards.filter(function(c){ return !c.uses; }) : r.cards;
     if(!list.length){ $('o-cards-err').textContent = cardOnce ? '未使用のカードがありません。「＋ カードを足す」で作ってください。' : 'まだカードがありません。「＋ カードを足す」で作ってください。'; return; }
+    var rng = prompt('印刷する番号の範囲を入れてください（例：81-100）\n空欄のままOKすると、未使用の全部（' + list.length + '枚）を印刷します', '');
+    if(rng === null) return;
+    rng = (rng || '').trim();
+    if(rng){
+      var rm = rng.match(/(\d+)\s*[-〜～~]\s*(\d+)/);
+      if(!rm){ $('o-cards-err').textContent = '範囲の書き方が違います（例：81-100）'; return; }
+      var rFrom = parseInt(rm[1], 10), rTo = parseInt(rm[2], 10);
+      list = list.filter(function(c){ return c.no >= rFrom && c.no <= rTo; });
+      if(!list.length){ $('o-cards-err').textContent = 'その範囲に未使用のカードがありません。'; return; }
+    }
     var base = new URL('election.html', location.href).href, pages = [];
     for(var i = 0; i < list.length; i += 21){
       pages.push('<section class="page bcpage">' + list.slice(i, i + 21).map(function(c){
