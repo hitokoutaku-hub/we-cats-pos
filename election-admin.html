@@ -739,6 +739,8 @@ function loadOwner(pw){
       (r.bonus_enabled ? '使う（' + (r.card_once !== false ? '使い捨て' : '使い回し') + '・' + (r.bonus_cap > 0 ? '1人1日' + r.bonus_cap + 'ptまで' : '上限なし') + '）' : '使わない');
     cardOnce = r.card_once !== false;
     $('o-cards-n').textContent = cardOnce ? '未使用のカード：' + r.cards_unused + '枚（使用済みを含めて ' + r.cards + '枚）' : '今あるカード：' + r.cards + '枚';
+    var printedMax0 = 0; try{ printedMax0 = parseInt(localStorage.getItem('wc_bc_printed_max') || '0', 10) || 0; }catch(e){}
+    if(printedMax0) $('o-cards-n').textContent += ' ／ 前回印刷した最後の番号：No.' + printedMax0 + '（この端末の記録）';
     $('o-cards-desc').textContent = cardOnce
       ? '使い捨て（1枚1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷して、ガチャのカプセルに入れてください。使ったカードはお客さんが持ち帰ってOKです。少なくなったら「＋ カードを足す」で追加します。印刷の時に番号の範囲（例：81-100）を指定すると、その分だけ印刷できます。'
       : '使い回し（1枚1日1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷してラミネートし、ガチャのカプセルに入れます。読み取ったら返してもらって、また使います。印刷の時に番号の範囲（例：81-100）も指定できます。';
@@ -861,7 +863,8 @@ $('o-cards-print').onclick = function(){
     if(!r.ok){ $('o-cards-err').textContent = errText(r); return; }
     var list = cardOnce ? r.cards.filter(function(c){ return !c.uses; }) : r.cards;
     if(!list.length){ $('o-cards-err').textContent = cardOnce ? '未使用のカードがありません。「＋ カードを足す」で作ってください。' : 'まだカードがありません。「＋ カードを足す」で作ってください。'; return; }
-    var rng = prompt('印刷する番号の範囲を入れてください（例：81-100）\n空欄のままOKすると、未使用の全部（' + list.length + '枚）を印刷します', '');
+    var printedMax1 = 0; try{ printedMax1 = parseInt(localStorage.getItem('wc_bc_printed_max') || '0', 10) || 0; }catch(e){}
+    var rng = prompt((printedMax1 ? '前回印刷した最後の番号は No.' + printedMax1 + ' です（続きは No.' + (printedMax1 + 1) + ' から）。\n' : '') + '印刷する番号の範囲を入れてください（例：81-100）\n空欄のままOKすると、未使用の全部（' + list.length + '枚）を印刷します', '');
     if(rng === null) return;
     rng = (rng || '').trim();
     if(rng){
@@ -880,6 +883,8 @@ $('o-cards-print').onclick = function(){
           '<p class="no">No.' + c.no + '</p></div></div>';
       }).join('') + '</section>');
     }
+    var maxNo = 0; list.forEach(function(c){ if(c.no > maxNo) maxNo = c.no; });
+    if(maxNo){ try{ localStorage.setItem('wc_bc_printed_max', String(maxNo)); }catch(e){} }
     $('pages').innerHTML = pages.join('');
     $('print-hint').textContent = '印刷の設定は「用紙A4・縦・倍率100%・余白なし」にしてください。点線で切って' + (cardOnce ? '使います（ラミネートは不要です）。' : 'ラミネートします。') + '（' + list.length + '枚）';
     var st = document.getElementById('page-size'); if(st) st.remove();
