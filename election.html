@@ -677,8 +677,8 @@ function useCard(code){
 function chooseCardCat(code, me){
   var sel = me.vote_cat ? me.vote_cat.id : me.cat.id, selName = '';
   (info.cats || []).forEach(function(c){ if(c.id === sel) selName = c.name; });
-  show('<div class="card center"><p class="hero">🎁</p><p class="big maru">ボーナス +1pt！<br>どの子に入れる？</p>' +
-    '<p class="muted">カード1枚につき1ポイント。入れる子は、カードごとに選べます。</p></div>' +
+  show('<div class="card center"><p class="hero">🎁</p><p class="big maru">ボーナス！<br>どの子に入れる？</p>' +
+    '<p class="muted">カードに書いてあるポイントが入ります。入れる子は、カードごとに選べます。</p></div>' +
     '<div class="card">' + catGrid(info.cats, sel, 'ccats') +
     '<button class="btn" id="cc-go" type="button"' + (sel ? '' : ' disabled') + '>この子に入れる</button>' +
     '<button class="btn sub" id="cc-back" type="button">やめる</button></div>');
@@ -692,7 +692,7 @@ function chooseCardCat(code, me){
         var nm = selName;
         (info.cats || []).forEach(function(c){ if(c.id === r.cat_id) nm = c.name; });
         if(!nm && r.me) nm = (r.me.vote_cat || r.me.cat).name;
-        return show('<div class="card center pop"><p class="hero">🎁</p><p class="big maru">ボーナス +1pt！<br>' + esc(nm) + 'に入りました</p>' +
+        return show('<div class="card center pop"><p class="hero">🎁</p><p class="big maru">ボーナス +' + (r.points || 1) + 'pt！<br>' + esc(nm) + 'に入りました</p>' +
           '<p class="muted">' + (r.card_once === false ? 'カードは読み取ったら、スタッフに返してね。' : 'このカードは使用済みになりました。記念に持ち帰ってOKです。') + '</p></div>' + oshiCard(r.me) + HOME_TIP);
       }
       var M = {

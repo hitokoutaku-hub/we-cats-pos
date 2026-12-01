@@ -128,6 +128,8 @@ body.printmode #print-area{display:block}
 .page.cardpage{padding:10mm}
 .page.bcpage{padding:12mm 15mm;display:grid;grid-template-columns:60mm 60mm 60mm;grid-auto-rows:39mm;gap:0;justify-content:center;align-content:start;align-items:stretch;background:#fff}
 .bc{overflow:hidden;border:.3mm dashed #e9c3c9;display:flex;align-items:center;gap:2.5mm;padding:2mm 3mm;background:#fff;text-align:left}
+.bc.p3{border-color:#d9a441;background:#fffaf0}
+.bc.p3 h4{color:#b07d2b}
 .bc .q svg{width:27mm;height:27mm;display:block}
 .bc .t{flex:1;min-width:0}
 .bc .k{font-size:2.4mm;color:#a07c82;letter-spacing:.2mm}
@@ -257,6 +259,7 @@ body.printmode #print-area{display:block}
         <div class="btns">
           <button class="btn pri" id="o-cards-print" type="button">カードを印刷する</button>
           <button class="btn" id="o-cards-add" type="button">＋ カードを足す</button>
+          <button class="btn" id="o-cards-add3" type="button">＋ 3ptカードを足す（チェキ用）</button>
         </div>
         <button class="btn ng full" id="o-cards-renew" type="button" style="margin-top:8px">全部作り直す（今のカードは使えなくなる）</button>
         <p class="note" id="o-cards-note"></p>
@@ -742,7 +745,7 @@ function loadOwner(pw){
     var printedMax0 = 0; try{ printedMax0 = parseInt(localStorage.getItem('wc_bc_printed_max') || '0', 10) || 0; }catch(e){}
     if(printedMax0) $('o-cards-n').textContent += ' ／ 前回印刷した最後の番号：No.' + printedMax0 + '（この端末の記録）';
     $('o-cards-desc').textContent = cardOnce
-      ? '使い捨て（1枚1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷して、ガチャのカプセルに入れてください。使ったカードはお客さんが持ち帰ってOKです。少なくなったら「＋ カードを足す」で追加します。印刷の時に番号の範囲（例：81-100）を指定すると、その分だけ印刷できます。'
+      ? '使い捨て（1枚1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷して、ガチャのカプセルに入れてください。使ったカードはお客さんが持ち帰ってOKです。少なくなったら「＋ カードを足す」で追加します。チェキ用は「＋ 3ptカードを足す」で作ります（1枚読むと+3pt、金色の枠で印刷されます）。印刷の時に番号の範囲（例：81-100）を指定すると、その分だけ印刷できます。'
       : '使い回し（1枚1日1回）の設定です。60×39mmのカードをA4に21枚ずつ印刷してラミネートし、ガチャのカプセルに入れます。読み取ったら返してもらって、また使います。印刷の時に番号の範囲（例：81-100）も指定できます。';
     $('o-cards-note').textContent = cardOnce
       ? '「カードを印刷する」では、まだ使われていないカードだけを印刷します。使い方（使い捨て／使い回し）は、POSの ⚙️ →「ボーナスカード・入口QRの設定」で変えられます。'
@@ -840,8 +843,8 @@ $('o-mgr-off').onclick = function(){
 
 // ボーナスカード
 var cardOnce = true;
-function cardsMake(count, renew){
-  return rpc('el_owner_cards_make', {p_pw:ownerPw, p_count:count, p_renew:renew}).then(function(r){
+function cardsMake(count, renew, points){
+  return rpc('el_owner_cards_make', {p_pw:ownerPw, p_count:count, p_renew:renew, p_points:(points || 1)}).then(function(r){
     if(!r.ok){ $('o-cards-err').textContent = r.error === 'count' ? '1〜200枚の数字を入れてください。' : errText(r); return; }
     toast('カードは' + r.count + '枚になりました。印刷してください'); loadOwner(ownerPw);
   }).catch(function(){ $('o-cards-err').textContent = '通信できませんでした。'; });
@@ -850,6 +853,11 @@ $('o-cards-add').onclick = function(){
   $('o-cards-err').textContent = '';
   var n = prompt('何枚足しますか？（21枚でA4 1ページ）', '21'); if(n === null) return;
   cardsMake(parseInt(n, 10), false);
+};
+$('o-cards-add3').onclick = function(){
+  $('o-cards-err').textContent = '';
+  var n = prompt('3ptカード（チェキ用）を何枚足しますか？（21枚でA4 1ページ）', '21'); if(n === null) return;
+  cardsMake(parseInt(n, 10), false, 3);
 };
 $('o-cards-renew').onclick = function(){
   $('o-cards-err').textContent = '';
@@ -877,8 +885,9 @@ $('o-cards-print').onclick = function(){
     var base = new URL('election.html', location.href).href, pages = [];
     for(var i = 0; i < list.length; i += 21){
       pages.push('<section class="page bcpage">' + list.slice(i, i + 21).map(function(c){
-        return '<div class="bc"><div class="q">' + qrSvg(base + '#c=' + c.code) + '</div><div class="t"><p class="k">cat cafe WE CATS</p>' +
-          '<h4>🎁 総選挙<br>ボーナスカード</h4><p>スマホで読み取ると推し猫に<b>+1pt</b>！</p>' +
+        var pts = c.points || 1;
+        return '<div class="bc' + (pts > 1 ? ' p3' : '') + '"><div class="q">' + qrSvg(base + '#c=' + c.code) + '</div><div class="t"><p class="k">cat cafe WE CATS' + (pts > 1 ? ' ・ チェキ用' : '') + '</p>' +
+          '<h4>🎁 総選挙<br>ボーナスカード</h4><p>スマホで読み取ると推し猫に<b>+' + pts + 'pt</b>！</p>' +
           (cardOnce ? '<p>来店を記録した日に使えます。<br>1枚1回・使ったら持ち帰ってOK</p>' : '<p>来店を記録した日だけ使えます。<br>読み取ったらスタッフに返してね</p>') +
           '<p class="no">No.' + c.no + '</p></div></div>';
       }).join('') + '</section>');
