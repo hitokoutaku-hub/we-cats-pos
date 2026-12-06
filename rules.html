@@ -126,6 +126,19 @@ body.isdone .wrap{padding-top:10px}
       </div>
     </div>
 
+    <div class="card" id="srcSec" hidden>
+      <label class="f">何を見てきましたか？</label>
+      <div class="chips" id="srcChips">
+        <button type="button" data-v="Google Maps">📍 Googleマップ</button>
+        <button type="button" data-v="インスタ">📸 インスタ</button>
+        <button type="button" data-v="TikTok">🎵 TikTok</button>
+        <button type="button" data-v="友人紹介">👥 友人紹介</button>
+        <button type="button" data-v="X">🐦 X</button>
+        <button type="button" data-v="アメブロ">📖 アメブロ</button>
+        <button type="button" data-v="その他">💬 その他</button>
+      </div>
+    </div>
+
     <div id="rulesSec" hidden>
       <div class="card">
         <h1 id="rulesTitle">ご利用にあたっての注意事項</h1>
@@ -220,7 +233,7 @@ var MAX_PEOPLE = 20;
   function deviceId(){ var d=ls('wc_vc_device'); if(!d){ d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,9); ls('wc_vc_device',d);} return d; }
   function hm(d){ return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 
-  var S = {visit:null, adults:1, children:0, pattern:null, names:[''], acked:[false], sending:false};
+  var S = {visit:null, adults:1, children:0, pattern:null, source:null, names:[''], acked:[false], sending:false};
   var inView=false, canTick=false, needLeave=false, io=null;
 
   $('guide').innerHTML = GUIDE.map(function(g){
@@ -255,6 +268,9 @@ var MAX_PEOPLE = 20;
   });
   Array.prototype.forEach.call($('chips').querySelectorAll('button'),function(b){
     b.addEventListener('click',function(){ S.pattern=b.dataset.v; refresh(); });
+  });
+  Array.prototype.forEach.call($('srcChips').querySelectorAll('button'),function(b){
+    b.addEventListener('click',function(){ S.source=b.dataset.v; refresh(); });
   });
   function setAdults(n){
     n=Math.max(1,Math.min(MAX_PEOPLE,n)); S.adults=n;
@@ -307,17 +323,21 @@ var MAX_PEOPLE = 20;
   // ---- 画面の更新 ----
   function ready(){
     if(!S.visit || !S.pattern || S.adults<1) return false;
+    if(S.visit==='new' && !S.source) return false;
     if(S.visit==='new' && !S.acked.every(Boolean)) return false;
     return true;
   }
   function refresh(){
     Array.prototype.forEach.call($('segNew').querySelectorAll('button'),function(b){ b.classList.toggle('on',b.dataset.v===S.visit); });
     Array.prototype.forEach.call($('chips').querySelectorAll('button'),function(b){ b.classList.toggle('on',b.dataset.v===S.pattern); });
+    Array.prototype.forEach.call($('srcChips').querySelectorAll('button'),function(b){ b.classList.toggle('on',b.dataset.v===S.source); });
+    $('srcSec').hidden = S.visit!=='new';
     $('aN').textContent=S.adults; $('cN').textContent=S.children;
     $('rulesSec').hidden = S.visit!=='new';
     var ok=ready(); $('go').disabled=!ok || S.sending;
     var need=[];
     if(!S.visit) need.push('はじめての方がいるか'); if(!S.pattern) need.push('ご来店のパターン');
+    if(S.visit==='new' && !S.source) need.push('何を見てきたか');
     if(S.visit==='new' && !S.acked.every(Boolean)) need.push('大人全員の確認');
     $('needhint').hidden=ok; $('needhint').textContent= need.length ? ('あと：'+need.join('、')+'を選んでください。') : '';
   }
@@ -326,7 +346,7 @@ var MAX_PEOPLE = 20;
   $('go').addEventListener('click',function(){
     if(S.sending||!ready()) return;
     S.sending=true; refresh(); $('go').textContent='送信中…'; $('err').hidden=true;
-    var body={visit_type:S.visit,adults:S.adults,children:S.children,pattern:S.pattern,
+    var body={visit_type:S.visit,adults:S.adults,children:S.children,pattern:S.pattern,source:(S.visit==='new'?S.source:null),
               ack_n:(S.visit==='new'?S.acked.filter(Boolean).length:0),rules_version:(S.visit==='new'?RULES_VERSION:null),device_id:deviceId()};
     fetch(SUPA_URL+'/rest/v1/'+TABLE,{
       method:'POST',
@@ -355,7 +375,7 @@ var MAX_PEOPLE = 20;
     var v=null; try{ v=JSON.parse(ls('wc_vc_visit')||'null'); }catch(e){}
     if(!confirm('この画面'+(v&&v.seq?'（受付番号 '+v.seq+'）':'')+'を消して、新しく受付しますか？\n帰りにこの画面が必要な場合は、消さないでください。')) return;
     try{ localStorage.removeItem('wc_vc_visit'); }catch(e){}
-    S={visit:null,adults:1,children:0,pattern:null,names:[''],acked:[false],sending:false};
+    S={visit:null,adults:1,children:0,pattern:null,source:null,names:[''],acked:[false],sending:false};
     canTick=false; needLeave=false;
     $('done').hidden=true; $('form').hidden=false; document.body.classList.remove('isdone');
     renderAcks(); refresh(); window.scrollTo(0,0);
