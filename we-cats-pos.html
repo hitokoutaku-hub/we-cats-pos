@@ -69,7 +69,7 @@
     </div>
   </div>
   <div class="hdate" id="hdate"></div>
-  <div style="font-size:9px;color:rgba(255,255,255,.55);margin-top:2px;">ver. 20261206a</div>
+  <div style="font-size:9px;color:rgba(255,255,255,.55);margin-top:2px;">ver. 20261206b</div>
 </div>
 
 <div class="nav">
@@ -1354,7 +1354,8 @@
   function ackTag(r){
     if(r.visit_type !== 'new') return '<span class="vc-tag ok">リピーター</span>';
     var ok = r.ack_n >= r.adults;
-    return '<span class="vc-tag ' + (ok ? 'ok' : 'warn') + '">' + (ok ? '📝 確認済 ' + r.ack_n + '名' : '📝 確認 ' + r.ack_n + '/' + r.adults + '名') + '</span>';
+    return '<span class="vc-tag ' + (ok ? 'ok' : 'warn') + '">' + (ok ? '📝 確認済 ' + r.ack_n + '名' : '📝 確認 ' + r.ack_n + '/' + r.adults + '名') + '</span>' +
+      (r.source ? '<span class="vc-tag ok">👀 ' + esc(r.source === 'Google Maps' ? 'Googleマップ' : r.source) + '</span>' : '');
   }
 
   // ---------- 見た目 ----------
@@ -1414,8 +1415,8 @@
         '<span style="font-weight:400">' + (state.rows.length ? '本日 ' + state.rows.length + '組' : '') + '</span></div>' +
       (rows || '<div class="vc-note">まだQR受付はありません。お客様がQRで受付すると、自動で出てきます。</div>') +
       (state.selected
-        ? '<div class="vc-note" style="color:var(--tx)">✅ 選択中。下の「区分・パターン・人数・入店時間」に自動で入りました。内容を確認して「入店登録」を押してください（フリーにゃん・キッズデイは今まで通り確認してください）。</div>'
-        : (rows ? '<div class="vc-note">タップすると、区分・パターン・人数・入店時間が自動で入ります。</div>' : '')) +
+        ? '<div class="vc-note" style="color:var(--tx)">✅ 選択中。下の「区分・パターン・人数・入店時間・アンケート」に自動で入りました。内容を確認して「入店登録」を押してください（フリーにゃん・キッズデイは今まで通り確認してください）。</div>'
+        : (rows ? '<div class="vc-note">タップすると、区分・パターン・人数・入店時間・アンケートが自動で入ります。</div>' : '')) +
       '</div>';
   }
   function applyToForm(r){
@@ -1424,6 +1425,7 @@
     aC = r.adults; cC = r.children;
     var ca = $('ca'), cc = $('cc3'); if(ca) ca.textContent = aC; if(cc) cc.textContent = cC;
     if(typeof setTime === 'function' && typeof ft === 'function') setTime('r-time', ft(new Date(r.created_at)));
+    if(r.source && typeof aqCh !== 'undefined'){ aqCh.tri = [r.source]; if(typeof buildAqChips === 'function') buildAqChips(); }
     if(typeof ppCalc === 'function') ppCalc();
   }
   function onBoxClick(e){
@@ -1439,7 +1441,7 @@
   // ---------- 通信 ----------
   function poll(){
     if(state.busy) return; state.busy = true;
-    wcSupaFetch(REST() + '?select=id,created_at,seq,visit_type,adults,children,pattern,names,ack_n,guest_id&day=eq.' + encodeURIComponent(td()) + '&order=created_at.asc', {headers: hdr()})
+    wcSupaFetch(REST() + '?select=id,created_at,seq,visit_type,adults,children,pattern,names,ack_n,guest_id,source&day=eq.' + encodeURIComponent(td()) + '&order=created_at.asc', {headers: hdr()})
       .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function(rows){
         var prev = state.ready ? state.rows.length : null;
