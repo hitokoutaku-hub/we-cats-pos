@@ -1310,13 +1310,6 @@ function cc2(t,d){
   else{cC=Math.max(0,cC+d);document.getElementById('cc3').textContent=cC;}
   ppCalc();
 }
-// 新規画面のクイックボタン：人数をセットし入店時間を現在時刻にする（区分・パターン等は触らない）
-function quickParty(a,c){
-  aC=a;cC=c;document.getElementById('ca').textContent=aC;document.getElementById('cc3').textContent=cC;
-  setTime('r-time',ft(new Date()));
-  ppCalc();
-}
-
 // ===== ANKET =====
 function buildAqChips(){
   var te=document.getElementById('aq-tri');var ce=document.getElementById('aq-cats');if(!te||!ce)return;
@@ -1378,7 +1371,7 @@ function regGuest(){
   G.push(g);sv();saveGuestToSupa(g);logAction('入店登録','区分:'+g.tp+' '+g.pt+' 大人'+g.a+'名 入店'+g.ci);toast('入店登録しました 🐾');
   aC=1;cC=0;document.getElementById('ca').textContent='1';document.getElementById('cc3').textContent='0';
   document.getElementById('r-tp').value='new';document.getElementById('r-pt').value='友人';
-  setTime('r-time',ft(new Date()));document.getElementById('r-memo').value='';
+  setTime('r-time','');document.getElementById('r-memo').value='';
   isFN=false;isKD=false;isHW=false;styleHWBtn(document.getElementById('hw-btn'),false);selBC_id=null;aqCh={tri:[],exp:'',cats:[]};var rm=document.getElementById('r-member');if(rm)rm.value='';
   var fnBtn=document.getElementById('fn-btn');
   if(fnBtn){fnBtn.style.background='var(--sf2)';fnBtn.style.borderColor='var(--bd)';fnBtn.style.color='var(--tx2)';fnBtn.textContent='🐱 フリーにゃん　OFF';}
@@ -3542,7 +3535,6 @@ function rfAll(){
 
 function init(){
   clk();setInterval(clk,1000);setInterval(rGuests,60000);
-  var rt=document.getElementById('r-time');if(rt)rt.value=ft(new Date());
   try{document.getElementById('ei-month').value=new Date().getMonth()+1;}catch(e){}
   try{document.getElementById('merch-date').value=td();}catch(e){}
   try{document.getElementById('ei-month2').value=new Date().getMonth()+1;}catch(e){}
@@ -3551,6 +3543,8 @@ function init(){
   var ts=MS.find(function(m){return m.d===td();});if(ts){for(var j=0;j<ts.i.length;j++)MQ[ts.i[j].id]=ts.i[j].q;}
   buildDenomRows();buildBCChips();buildAqChips();updateMenuPriceView();buildOperatorSelect();buildMemberSelects();
   buildTimeSelect('r-time');buildTimeSelect('co-ci','rcCO()');buildTimeSelect('co-co','rcCO()');buildTimeSelect('ge-ci');buildTimeSelect('ge-co');
+  // 入店時間は未設定で始める。時刻は「お客様がQRを読み取った時刻」か、スタッフがその場で入れた時刻だけが入る
+  setTime('r-time','');
   buildOperatorBadge();
   if(CurrentOperator){logAction('入室',CurrentOperator);}
   else{setTimeout(openOperatorPicker,300);}

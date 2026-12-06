@@ -69,7 +69,7 @@
     </div>
   </div>
   <div class="hdate" id="hdate"></div>
-  <div style="font-size:9px;color:rgba(255,255,255,.55);margin-top:2px;">ver. 20261120a</div>
+  <div style="font-size:9px;color:rgba(255,255,255,.55);margin-top:2px;">ver. 20261206a</div>
 </div>
 
 <div class="nav">
@@ -89,6 +89,7 @@
     #p-g .sr2.sr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
     #p-g .sr3 .sv{font-size:clamp(16px,5.4vw,24px);white-space:nowrap}
     .g-in-btn{width:100%;height:56px;margin-bottom:10px;background:var(--ac);color:#fff;border:none;border-radius:16px;font-family:'Noto Sans JP',sans-serif;font-weight:800;font-size:18px;letter-spacing:1px;cursor:pointer;box-shadow:0 4px 12px rgba(232,131,143,.35)}
+    .regbar{position:sticky;bottom:0;z-index:40;padding:12px 2px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(255,245,246,0),#fff5f6 45%);}
     .g-in-btn:active{transform:translateY(1px);box-shadow:0 2px 6px rgba(232,131,143,.35)}
     .gi .g-el{font-family:'Noto Sans JP',sans-serif;font-size:20px;font-weight:800;color:var(--ac);margin-top:6px;line-height:1.3}
     .gi .g-co{font-size:16px;font-weight:800;padding:14px;min-height:50px}
@@ -112,14 +113,6 @@
 
 <!-- ===== REGISTER ===== -->
 <div class="pg" id="p-r">
-  <div class="card">
-    <div class="ct">⚡ クイック入力（人数＋入店時間＝今）</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-      <button type="button" class="btn bso" onclick="quickParty(1,0)" style="min-height:52px;font-size:14px;font-weight:700;">大人1名</button>
-      <button type="button" class="btn bso" onclick="quickParty(2,0)" style="min-height:52px;font-size:14px;font-weight:700;">大人2名</button>
-      <button type="button" class="btn bso" onclick="quickParty(1,1)" style="min-height:52px;font-size:13px;font-weight:700;line-height:1.3;">大人1名<br>子ども1名</button>
-    </div>
-  </div>
   <div class="card">
     <div class="ct">🐾 基本情報</div>
     <div class="fg"><label class="fl">お客様区分</label>
@@ -187,7 +180,7 @@
     </div>
   </div>
 
-  <button class="btn bp bf" onclick="regGuest()" style="font-size:16px;padding:16px;box-shadow:0 6px 20px rgba(232,131,143,.4);">🐾 入店登録</button>
+  <div class="regbar"><button class="btn bp bf" onclick="regGuest()" style="font-size:16px;padding:16px;box-shadow:0 6px 20px rgba(232,131,143,.4);">🐾 入店登録</button></div>
 </div>
 
 <!-- ===== MERCH ===== -->
@@ -922,7 +915,7 @@
 </div></div>
 
 
-<script src="app.js?v=20261120a"></script>
+<script src="app.js?v=20261206a"></script>
 <script>
 // =====================================================
 // WE CATS POS × 入口QR（来店チェックイン）・猫総選挙 の連携
@@ -989,7 +982,10 @@
     var b = $('elc-box');
     if(!b && $('p-r')){
       b = document.createElement('div'); b.id = 'elc-box';
-      $('p-r').insertBefore(b, $('p-r').firstChild);
+      // 配置：読み取った人の一覧は、入店登録ボタンの直前（下）に置く
+      var pr = $('p-r'), bar = pr.querySelector('.regbar');
+      if(bar) pr.insertBefore(b, bar);
+      else pr.insertBefore(b, pr.firstChild);
       b.addEventListener('click', onBoxClick);
     }
     return b;
@@ -1085,6 +1081,11 @@
     var v = most >= 4 ? 'よく来る' : most >= 2 ? '2〜3回目' : '';
     var exp = v && Array.prototype.find.call(document.querySelectorAll('#aq-exp .chip'), function(c){ return c.getAttribute('data-v') === v; });
     if(exp && !exp.classList.contains('on') && typeof selOne === 'function') selOne(exp, 'aq-exp');
+    // 入店時間は「お客様が入口QRを読み取った時刻」にする（複数選択時は一番早い読み取り）
+    if(typeof setTime === 'function' && typeof ft === 'function'){
+      var ts = sel.map(function(k){ return Date.parse(k.at); }).filter(function(n){ return !isNaN(n); });
+      if(ts.length) setTime('r-time', ft(new Date(Math.min.apply(null, ts))));
+    }
   }
   function onBoxClick(e){
     var a = e.target.closest('[data-act]');
@@ -1384,7 +1385,11 @@
     var b = $('vc-box');
     if(!b && $('p-r')){
       b = document.createElement('div'); b.id = 'vc-box';
-      $('p-r').insertBefore(b, $('p-r').firstChild);
+      // 配置：入店登録ボタンの直前（下）に置く。入口QRボックスがある時はその上
+      var pr = $('p-r'), bar = pr.querySelector('.regbar'), elc = $('elc-box');
+      if(elc) pr.insertBefore(b, elc);
+      else if(bar) pr.insertBefore(b, bar);
+      else pr.insertBefore(b, pr.firstChild);
       b.addEventListener('click', onBoxClick);
     }
     return b;
