@@ -69,7 +69,7 @@
     </div>
   </div>
   <div class="hdate" id="hdate"></div>
-  <div style="font-size:9px;color:rgba(255,255,255,.55);margin-top:2px;">ver. 20261206b</div>
+  <div style="font-size:9px;color:rgba(255,255,255,.55);margin-top:2px;">ver. 20261208a</div>
 </div>
 
 <div class="nav">
@@ -219,6 +219,12 @@
         <div class="ct">🎫 地域振興券・商品券（物販分）</div>
         <div style="font-size:11px;color:var(--tx2);margin-bottom:8px;">この物販の会計で受け取った場合、受け取った券の額面の合計を入力してください（お釣りを現金で渡した場合も額面通りでOK）</div>
         <input type="number" class="fc" id="merch-tkt" value="0" min="0">
+      </div>
+      <!-- 生体代（譲渡費用） -->
+      <div class="card" style="border-top:3px solid var(--ac2);margin-bottom:14px;">
+        <div class="ct">🐈 生体代（譲渡費用）</div>
+        <div style="font-size:11px;color:var(--tx2);margin-bottom:8px;">譲渡があった日だけ、受け取った金額（税込）を入力してください。入力した分がこの日の物販売上に加わります</div>
+        <input type="number" class="fc" id="seitai-amt" value="0" min="0">
       </div>
       <!-- チェキ販売 -->
       <div class="card" style="border-top:3px solid var(--ac);">
@@ -915,7 +921,7 @@
 </div></div>
 
 
-<script src="app.js?v=20261206a"></script>
+<script src="app.js?v=20261208a"></script>
 <script>
 // =====================================================
 // WE CATS POS × 入口QR（来店チェックイン）・猫総選挙 の連携
