@@ -933,7 +933,7 @@
 (function(){
   var PW_KEY = 'wc_election_qr_pw';     // 入口QR画面と共通（総選挙のスタッフ用パスワード）
   var HIDE_KEY = 'wc_elc_hidden';
-  var state = {checkins:[], config:null, error:'', selected:[], lastAt:null, busy:false};
+  var state = {checkins:[], config:null, error:'', selected:[], lastAt:null, busy:false, gen:0, busyAt:0};
   var tickN = 0;
 
   function $(id){ return document.getElementById(id); }
@@ -1106,22 +1106,29 @@
     applySelection(); renderBox();
   }
   function poll(){
-    if(!pw() || state.busy || document.hidden) return Promise.resolve();
-    state.busy = true;
+    if(!pw() || document.hidden) return Promise.resolve();
+    // 通信が固まったまま busy が残ったら、10秒で見切って新しい通信を始める（世代カウンタ方式）
+    if(state.busy && Date.now() - state.busyAt < 10000) return Promise.resolve();
+    state.busy = true; state.busyAt = Date.now();
+    var myGen = ++state.gen;
     return rpc('el_pos_checkins', {p_pw:pw()}).then(function(r){
+      if(myGen !== state.gen) return; // 古い世代の結果は捨てる
       state.busy = false;
       if(!r.ok){ state.error = r.error; state.checkins = []; renderBox(); return; }
       state.error = ''; state.checkins = r.checkins || []; state.config = r.config; state.lastAt = new Date().toISOString();
       var ids = state.checkins.map(function(k){ return k.id; });
       state.selected = state.selected.filter(function(id){ return ids.indexOf(id) >= 0 && !state.checkins.find(function(k){ return k.id === id; }).guest_id; });
       renderBox();
-    }).catch(function(){ state.busy = false; });
+    }).catch(function(){ if(myGen === state.gen) state.busy = false; });
   }
   setInterval(function(){
     tickN++;
     var onReg = $('p-r') && $('p-r').classList.contains('active');
     if(onReg || tickN % 6 === 0) poll();
   }, 5000);
+  // 画面に戻ってきたら、すぐ更新
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) poll(); });
+  window.addEventListener('focus', function(){ poll(); });
 
   // 画面の切り替えで新規を開いたら、すぐ更新
   var origSp = window.sp;
@@ -1341,7 +1348,7 @@
 // =====================================================
 (function(){
   var HIDE_KEY = 'wc_vc_hidden';
-  var state = {rows:[], ready:false, selected:null, busy:false, warned:false};
+  var state = {rows:[], ready:false, selected:null, busy:false, warned:false, gen:0, busyAt:0};
   var tickN = 0, skipWarn = false, obs = null;
 
   function $(id){ return document.getElementById(id); }
@@ -1446,17 +1453,21 @@
 
   // ---------- 通信 ----------
   function poll(){
-    if(state.busy) return; state.busy = true;
+    // 通信が固まったまま busy が残ったら、10秒で見切って新しい通信を始める（世代カウンタ方式）
+    if(state.busy && Date.now() - state.busyAt < 10000) return;
+    state.busy = true; state.busyAt = Date.now();
+    var myGen = ++state.gen;
     wcSupaFetch(REST() + '?select=id,created_at,seq,visit_type,adults,children,pattern,names,ack_n,guest_id,source&day=eq.' + encodeURIComponent(td()) + '&order=created_at.asc', {headers: hdr()})
       .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function(rows){
+        if(myGen !== state.gen) return; // 古い世代の結果は捨てる
         var prev = state.ready ? state.rows.length : null;
         state.rows = rows; state.ready = true;
         if(prev !== null && rows.length > prev){ var n = rows[rows.length - 1]; msg('📱 QR受付：' + peopleText(n) + '　' + n.pattern); }
         render(); decorate();
       })
-      .catch(function(e){ if(!state.ready && !state.warned){ state.warned = true; console.warn('QR受付（pos_visit_checkins）を読み込めません:', e.message); } })
-      .then(function(){ state.busy = false; });
+      .catch(function(e){ if(myGen !== state.gen) return; if(!state.ready && !state.warned){ state.warned = true; console.warn('QR受付（pos_visit_checkins）を読み込めません:', e.message); } })
+      .then(function(){ if(myGen === state.gen) state.busy = false; });
   }
   function claim(id, guestId, done){
     wcSupaFetch(REST() + '?id=eq.' + id, {method:'PATCH', headers: hdr({'Content-Type':'application/json', Prefer:'return=minimal'}), body: JSON.stringify({guest_id: String(guestId)})})
