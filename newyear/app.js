@@ -900,7 +900,8 @@ function buildTimeSelect(containerId,onchg){
   var c=document.getElementById(containerId);if(!c)return;
   var hOpts='';for(var h=0;h<24;h++)hOpts+='<option value="'+p2(h)+'">'+p2(h)+'</option>';
   var mOpts='';for(var m=0;m<60;m++)mOpts+='<option value="'+p2(m)+'">'+p2(m)+'</option>';
-  var chg=onchg?(' onchange="'+onchg+'"'):'';
+  // 手で時刻を選んだら「未設定」印を外す（2027-01-01バグ修正: QR以外で入店時刻を入れても登録できなかった）
+  var chg=' onchange="document.getElementById(\''+containerId+'\').removeAttribute(\'data-empty\');'+(onchg||'')+'"';
   c.innerHTML='<div style="display:flex;align-items:center;gap:8px;">'
     +'<select class="tsel" data-role="h"'+chg+'>'+hOpts+'</select><span style="font-weight:700;color:var(--tx2);font-size:18px;">時</span>'
     +'<span style="font-weight:700;color:var(--tx2);font-size:22px;">:</span>'
