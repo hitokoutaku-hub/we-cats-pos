@@ -975,6 +975,7 @@ function sp(id){
     var t2=td(),tr2=MS.find(function(m){return m.d===t2;});
     var tq={};if(tr2){for(var z=0;z<tr2.i.length;z++)tq[String(tr2.i[z].id)]=tr2.i[z].q;}
     for(var y=0;y<MI.length;y++)MQ[String(MI[y].id)]=tq[String(MI[y].id)]||0;
+    window._mqBase={d:t2,q:tq};
   }
   rfAll();
 }
@@ -1747,6 +1748,8 @@ function openMerchEdit(date){
   // 先に消すと夜カフェ券・商品券の引き継ぎが効かず、「編集をやめる」で当日分が消える）
   // MQに数量を設定
   for(var i=0;i<m.i.length;i++) MQ[String(m.i[i].id)]=m.i[i].q;
+  var bq2={};for(var b2=0;b2<m.i.length;b2++)bq2[String(m.i[b2].id)]=m.i[b2].q;
+  window._mqBase={d:date,q:bq2};
   // 生体代が保存済みなら入力欄に金額を戻す（見える状態で編集できるように）
   var stRec=m.i.find(function(x){return x.id==='seitai';});
   var stEl=document.getElementById('seitai-amt');if(stEl)stEl.value=stRec?stRec.p:0;
@@ -1767,7 +1770,7 @@ function deleteMerchHistory(date){
   });
 }
 function exitMerchEdit(){
-  window._editMerchDate=null;
+  window._editMerchDate=null;window._mqBase=null;
   var de2=document.getElementById('merch-date');if(de2)de2.value=td();
   var stEl3=document.getElementById('seitai-amt');if(stEl3)stEl3.value=0;
   for(var i=0;i<MI.length;i++)MQ[String(MI[i].id)]=0;
@@ -1787,15 +1790,49 @@ function updateMerchSummary(){
 function saveMerchCombined(){
   var dateEl=document.getElementById('merch-date');
   var t=window._editMerchDate||(dateEl&&dateEl.value?dateEl.value:td());
-  var items=[];
-  for(var i=0;i<MI.length;i++)items.push({id:MI[i].id,n:MI[i].n,p:MI[i].p,q:MQ[String(MI[i].id)]||0});
+  // フォームの状態は先に控える（保存はクラウドの最新行と突き合わせてから行うため）
+  var ncOnEl=document.getElementById('nc-tkt-on');
+  var ncOn=ncOnEl?ncOnEl.checked:false;
+  var ncN=ncTktN;
+  var seitaiEl0=document.getElementById('seitai-amt');
+  var seitaiAmt=seitaiEl0?(parseInt(seitaiEl0.value)||0):0;
+  var tktEl0=document.getElementById('merch-tkt');
+  var newTkt=tktEl0?(parseInt(tktEl0.value)||0):0;
+  var mqSnap={};for(var k in MQ)mqSnap[k]=MQ[k];
+  var baseSnap=(window._mqBase&&window._mqBase.d===t)?window._mqBase.q:{};
+  var wasEdit=window._editMerchDate;
+  // 保存前にクラウドの最新行を取り直し、「開いた時点の数量」との差分だけを最新行へ反映する。
+  // 別の端末が先に保存していても、その分は消えず、こちらの増減だけが乗る（2027-01-01 物販消失対策）
+  supaLoad('pos_merch').then(function(rows){
+    var latest=null;
+    if(rows){for(var i=0;i<rows.length;i++){if(String(rows[i].date)===String(t)){latest={id:rows[i].id,d:rows[i].date,i:rows[i].items||[],total:rows[i].total,tkt:rows[i].gift_cert||0};break;}}}
+    if(!latest)latest=MS.find(function(m){return m.d===t;})||null;
+    finishMerchSave(t,latest,mqSnap,baseSnap,ncOn,ncN,seitaiAmt,newTkt,wasEdit);
+  }).catch(function(){
+    finishMerchSave(t,MS.find(function(m){return m.d===t;})||null,mqSnap,baseSnap,ncOn,ncN,seitaiAmt,newTkt,wasEdit);
+  });
+}
+function finishMerchSave(t,existingRec,mqSnap,baseSnap,ncOn,ncN,seitaiAmt,newTkt,wasEdit){
+  var latestQ={},latestItem={};
+  if(existingRec){for(var i=0;i<existingRec.i.length;i++){latestQ[String(existingRec.i[i].id)]=existingRec.i[i].q||0;latestItem[String(existingRec.i[i].id)]=existingRec.i[i];}}
+  var items=[],inMI={};
+  for(var i=0;i<MI.length;i++){
+    var idS=String(MI[i].id);inMI[idS]=true;
+    // 最新行の数量 ＋（画面の数量 − 開いた時点の数量）＝ 他端末の保存を消さずに自分の増減だけ反映
+    var q=(parseInt(latestQ[idS])||0)+((parseInt(mqSnap[idS])||0)-(parseInt(baseSnap[idS])||0));
+    if(q<0)q=0;
+    items.push({id:MI[i].id,n:MI[i].n,p:MI[i].p,q:q});
+  }
+  // この端末の商品リストに無い保存済み商品は、最新の数量のまま引き継ぐ（古いリストの端末から保存しても消えない）
+  for(var lid in latestItem){
+    if(inMI[lid]||lid==='nc-ticket'||lid==='seitai')continue;
+    items.push({id:latestItem[lid].id,n:latestItem[lid].n,p:latestItem[lid].p,q:latestItem[lid].q||0});
+  }
 
   // 既に保存済みの夜カフェチケット数量を引き継ぐ（チェックし忘れても消えないように）
-  var existingRec = MS.find(function(m){return m.d===t;});
   var priorNc = existingRec ? existingRec.i.find(function(x){return x.id==='nc-ticket';}) : null;
   var priorNcQty = priorNc ? (priorNc.q||0) : 0;
-  var ncOn=document.getElementById('nc-tkt-on').checked;
-  var newNcQty = priorNcQty + (ncOn ? ncTktN : 0);
+  var newNcQty = priorNcQty + (ncOn ? ncN : 0);
   if(newNcQty>0){
     items.push({id:'nc-ticket',n:'🌙 夜カフェチケット',p:3000,q:newNcQty});
   }
@@ -1803,8 +1840,6 @@ function saveMerchCombined(){
   // 生体代（譲渡費用）：金額はその場で入力する方式（カタログの固定単価は持たない）
   // 編集保存で入力欄が空でも、既に保存済みの生体代は消さない（夜カフェチケットと同じ引き継ぎ）
   var priorSeitai = existingRec ? existingRec.i.find(function(x){return x.id==='seitai';}) : null;
-  var seitaiEl=document.getElementById('seitai-amt');
-  var seitaiAmt=seitaiEl?(parseInt(seitaiEl.value)||0):0;
   var seitaiPrice = seitaiAmt>0 ? seitaiAmt : (priorSeitai ? (priorSeitai.p||0) : 0);
   if(seitaiPrice>0){
     items.push({id:'seitai',n:'🐈 生体代（譲渡費用）',p:seitaiPrice,q:1});
@@ -1812,22 +1847,24 @@ function saveMerchCombined(){
 
   var total=0;for(var j=0;j<items.length;j++)total+=items[j].q*items[j].p;
   // 地域振興券・商品券（物販分）：金額からは引かず、現金照合の時だけ除外するために別で保持する
-  var tktEl=document.getElementById('merch-tkt');
-  var newTkt=tktEl?(parseInt(tktEl.value)||0):0;
   var tkt=(existingRec?(existingRec.tkt||0):0)+newTkt;
   MS=MS.filter(function(m){return m.d!==t;});MS.push({id:t,d:t,i:items,total:total,tkt:tkt});
   sv();saveMerchToSupa(MS.find(function(m){return m.d===t;}));
-  logAction('物販保存','日付:'+t+' 合計:'+yn(total)+(ncOn?' (夜カフェ'+ncTktN+'枚含む)':'')+(newTkt>0?' (商品券'+yn(newTkt)+')':'')+(seitaiPrice>0?' (生体代'+yn(seitaiPrice)+')':''));
-  var wasEdit=window._editMerchDate;window._editMerchDate=null;
+  logAction('物販保存','日付:'+t+' 合計:'+yn(total)+(ncOn?' (夜カフェ'+ncN+'枚含む)':'')+(newTkt>0?' (商品券'+yn(newTkt)+')':'')+(seitaiPrice>0?' (生体代'+yn(seitaiPrice)+')':''));
+  window._editMerchDate=null;
+  // 保存後はカウンタを保存済みの数量に戻し、基準も合わせる（続けて＋しても前の分が消えない）
   for(var r=0;r<MI.length;r++)MQ[String(MI[r].id)]=0;
+  var nb={};
+  for(var s=0;s<items.length;s++){MQ[String(items[s].id)]=items[s].q;nb[String(items[s].id)]=items[s].q;}
+  window._mqBase={d:t,q:nb};
   if(ncOn){
     ncTktN=1;document.getElementById('nc-tkt-qty').textContent='1';document.getElementById('nc-tkt-qty2').textContent='1';document.getElementById('nc-tkt-total').textContent=yn(3000);
     document.getElementById('nc-tkt-on').checked=false;document.getElementById('nc-tkt-body').style.display='none';
   }
-  if(tktEl)tktEl.value=0;
-  if(seitaiEl)seitaiEl.value=0;
+  var tktEl=document.getElementById('merch-tkt');if(tktEl)tktEl.value=0;
+  var seitaiEl=document.getElementById('seitai-amt');if(seitaiEl)seitaiEl.value=0;
   // 日付欄を今日に戻す（編集した過去日が残ると次の通常保存がその日を上書きする）
-  if(dateEl)dateEl.value=td();
+  var dateEl2=document.getElementById('merch-date');if(dateEl2)dateEl2.value=td();
   rMerch();rGuests();
   toast(wasEdit?(wasEdit+' の物販を保存しました 🛍️'):'物販を保存しました 🛍️');
 }
@@ -1850,6 +1887,8 @@ function editMerch(){
   var t=td();var tr=MS.find(function(m){return m.d===t;});
   if(!tr)return;
   for(var i=0;i<tr.i.length;i++) MQ[tr.i[i].id]=tr.i[i].q;
+  var bq4={};for(var b4=0;b4<tr.i.length;b4++)bq4[String(tr.i[b4].id)]=tr.i[b4].q;
+  window._mqBase={d:t,q:bq4};
   var stRec2=tr.i.find(function(x){return x.id==='seitai';});
   var stEl2=document.getElementById('seitai-amt');if(stEl2)stEl2.value=stRec2?stRec2.p:0;
   window._editMerchDate=t;
